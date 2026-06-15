@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Albert — UF-705 Reception</title>
+<style>
+  /* ── RESET & BASE ── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: linear-gradient(160deg, #0b1a0b 0%, #162816 45%, #0c1818 100%);
+    font-family: 'Inter', system-ui, sans-serif;
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px; color: white;
+  }
+  input { font-family: inherit; }
+  button { font-family: inherit; cursor: pointer; }
+
+  /* ── LAYOUT ── */
+  #app { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 0; }
+
+  /* ── CLOCK ── */
+  #clock-time { font-size: 26px; font-weight: 800; text-align: center; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+  #clock-date { font-size: 11px; color: #4b6b4b; text-align: center; letter-spacing: 0.05em; margin-bottom: 4px; }
+
+  /* ── HEADER ── */
+  #header { text-align: center; margin-bottom: 4px; }
+  #header .jv  { font-size: 10px; color: #3d6b3d; letter-spacing: 0.16em; text-transform: uppercase; }
+  #header .proj{ font-size: 16px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+  #header .addr{ font-size: 10.5px; color: #4b6b4b; margin-top: 1px; }
+
+  /* ── GATOR AREA ── */
+  #gator-wrap { display: flex; flex-direction: column; align-items: center; padding: 6px 0 2px; }
+  #status-dot  { width: 7px; height: 7px; border-radius: 50%; display: inline-block; transition: background 0.3s; }
+  #status-label{ font-size: 11px; font-weight: 600; letter-spacing: 0.05em; margin-top: 3px; }
+
+  /* ── CARD ── */
+  #card {
+    position: relative;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 22px; overflow: hidden;
+    backdrop-filter: blur(10px);
+  }
+
+  /* ── TABS ── */
+  #tabs { display: flex; border-bottom: 1px solid rgba(255,255,255,0.07); }
+  .tab-btn {
+    flex: 1; padding: 12px; background: none; border: none;
+    color: #6b7280; font-size: 13px; transition: all 0.15s;
+    border-bottom: 2px solid transparent;
+  }
+  .tab-btn.active { color: #a8c87a; font-weight: 700; border-bottom-color: #a8c87a; }
+
+  /* ── PANEL ── */
+  #panel { padding: 13px; }
+
+  /* ── CHAT ── */
+  #messages {
+    height: 210px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 8px;
+    padding-right: 2px; margin-bottom: 10px;
+  }
+  .msg { display: flex; }
+  .msg.albert  { justify-content: flex-start; }
+  .msg.visitor { justify-content: flex-end; }
+  .bubble {
+    max-width: 84%; padding: 9px 13px;
+    font-size: 13px; line-height: 1.55; border-radius: 16px;
+  }
+  .bubble.albert {
+    background: linear-gradient(135deg,rgba(40,100,40,0.65),rgba(25,65,25,0.65));
+    border: 1px solid rgba(168,200,122,0.25);
+    border-radius: 4px 16px 16px 16px;
+  }
+  .bubble.visitor {
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 16px 4px 16px 16px;
+  }
+  .bubble.interim {
+    background: rgba(255,255,255,0.05);
+    border: 1px dashed rgba(74,222,128,0.35);
+    border-radius: 16px 4px 16px 16px;
+    color: #9ca3af; font-style: italic;
+  }
+
+  /* ── PPE BANNER ── */
+  #ppe-banner {
+    display: none;
+    background: rgba(245,166,35,0.12);
+    border: 1px solid rgba(245,166,35,0.35);
+    border-radius: 12px; padding: 9px 13px;
+    align-items: center; gap: 10px; margin-bottom: 9px;
+  }
+  #ppe-banner.show { display: flex; }
+  #ppe-banner .icon { font-size: 20px; }
+  #ppe-banner .title { color: #f5a623; font-weight: 700; font-size: 11px; letter-spacing: 0.05em; }
+  #ppe-banner .sub   { color: #d4a050; font-size: 11px; margin-top: 1px; }
+
+  /* ── CONTACT FORM ── */
+  #contact-form {
+    display: none;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 14px; padding: 14px; margin-bottom: 10px;
+    flex-direction: column; gap: 8px;
+  }
+  #contact-form.show { display: flex; }
+  #contact-form label { color: #a8c87a; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+  #contact-form input {
+    background: rgba(255,255,255,0.09);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 8px; padding: 10px 13px;
+    color: white; font-size: 14px; outline: none; width: 100%;
+  }
+  #checkin-btn {
+    background: linear-gradient(135deg,#2d6a2d,#4a9a4a);
+    color: white; border: none; border-radius: 10px;
+    padding: 11px; font-size: 14px; font-weight: 700; margin-top: 2px;
+  }
+
+  /* ── CHECKED IN ── */
+  #checkedin-banner {
+    display: none;
+    background: rgba(74,222,128,0.1);
+    border: 1px solid rgba(74,222,128,0.28);
+    border-radius: 10px; padding: 9px 13px;
+    color: #4ade80; font-size: 12px; text-align: center; margin-bottom: 9px;
+  }
+  #checkedin-banner.show { display: block; }
+
+  /* ── MIC ── */
+  #mic-wrap { display: flex; flex-direction: column; align-items: center; gap: 7px; }
+  #mic-btn {
+    width: 66px; height: 66px; border-radius: 50%; border: none;
+    background: linear-gradient(135deg,#2d6a2d,#4a9a4a);
+    color: white; font-size: 26px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.4);
+    transition: all 0.2s; user-select: none;
+  }
+  #mic-btn.recording {
+    background: linear-gradient(135deg,#16a34a,#4ade80);
+    box-shadow: 0 0 0 8px rgba(74,222,128,0.2), 0 0 0 18px rgba(74,222,128,0.07);
+  }
+  #mic-btn.disabled { background: rgba(255,255,255,0.07); cursor: not-allowed; }
+  #mic-status { color: #6b7280; font-size: 11px; }
+  #new-visitor-btn {
+    display: none;
+    background: none; border: 1px solid rgba(255,255,255,0.13);
+    border-radius: 8px; color: #9ca3af;
+    padding: 6px 16px; font-size: 12px;
+  }
+  #new-visitor-btn.show { display: block; }
+
+  /* ── LOG TAB ── */
+  #log-panel { display: none; }
+  #log-panel.show { display: block; }
+
+  /* PIN */
+  #pin-gate { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 16px 0; }
+  #pin-label { color: #a8c87a; font-size: 13px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+  #pin-dots  { display: flex; gap: 10px; }
+  .pin-dot   { width: 13px; height: 13px; border-radius: 50%; background: rgba(255,255,255,0.15); transition: background 0.15s; }
+  .pin-dot.filled { background: #a8c87a; }
+  .pin-dot.error  { background: #f87171; }
+  #pin-grid  { display: grid; grid-template-columns: repeat(3,1fr); gap: 9px; width: 190px; }
+  .pin-key   {
+    background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 10px; color: white; font-size: 18px; font-weight: 600;
+    padding: 13px; transition: background 0.1s;
+  }
+  .pin-key.empty { background: transparent; border: none; cursor: default; }
+  #pin-error { color: #f87171; font-size: 12px; min-height: 16px; }
+
+  /* Log content */
+  #log-content { display: none; }
+  #log-content.show { display: block; }
+  #log-dates { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .date-btn {
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px; color: #9ca3af; font-size: 11px; padding: 5px 10px;
+    transition: all 0.15s;
+  }
+  .date-btn.active { background: rgba(168,200,122,0.2); border-color: rgba(168,200,122,0.5); color: #a8c87a; }
+  #log-count { color: #6b7280; font-size: 12px; margin-bottom: 8px; }
+  #log-entries { display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; }
+  .log-entry {
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 12px; padding: 11px 13px;
+  }
+  .log-entry .le-name  { font-size: 13px; font-weight: 700; }
+  .log-entry .le-sub   { color: #9ca3af; font-size: 12px; margin-top: 2px; }
+  .log-entry .le-accent{ color: #a8c87a; }
+  .log-entry .le-reason{ color: #6b7280; font-size: 12px; margin-top: 2px; }
+  .log-entry .le-contact{ color: #6b7280; font-size: 11px; margin-top: 3px; }
+  .log-entry .le-time  { color: #4b5563; font-size: 11px; }
+  .le-flags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+  .flag { font-size: 10px; font-weight: 700; }
+  .flag.red    { color: #f87171; }
+  .flag.yellow { color: #fbbf24; }
+  .flag.blue   { color: #60a5fa; }
+  #export-btn {
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 8px; color: #9ca3af; padding: 8px; font-size: 12px;
+    width: 100%; margin-top: 10px;
+  }
+  #log-empty { color: #4b5563; font-size: 13px; text-align: center; padding: 40px 0; }
+
+  /* ── COUNTDOWN OVERLAY ── */
+  #countdown-overlay {
+    display: none; position: absolute; inset: 0;
+    background: rgba(0,0,0,0.85);
+    flex-direction: column; align-items: center; justify-content: center;
+    gap: 16px; border-radius: 22px; z-index: 50;
+  }
+  #countdown-overlay.show { display: flex; }
+  #countdown-num  { font-size: 52px; font-weight: 900; font-variant-numeric: tabular-nums; }
+  #countdown-sub  { color: #9ca3af; font-size: 14px; text-align: center; }
+  #stay-btn {
+    background: linear-gradient(135deg,#2d6a2d,#4a9a4a);
+    color: white; border: none; border-radius: 12px;
+    padding: 12px 28px; font-size: 14px; font-weight: 700;
+  }
+
+  /* ── FOOTER ── */
+  #footer { text-align: center; margin-top: 8px; color: #2d4a2d; font-size: 10px; }
+
+  /* ── GATOR SVG ANIMATION ── */
+  #lower-jaw { transform-origin: 100px 120px; transform: rotate(0deg); transition: transform 0.15s ease; }
+  #lower-jaw.open { transform: rotate(14deg); }
+  .think-dot { opacity: 0.25; }
+  .listen-ring { opacity: 0; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Clock -->
+  <div id="clock-time">00:00:00</div>
+  <div id="clock-date">Loading...</div>
+
+  <!-- Header -->
+  <div id="header">
+    <div class="jv">Balfour Beatty | Stellar JV</div>
+    <div class="proj">UF-705 University of Florida Student Housing</div>
+    <div class="addr">Gainesville, FL · Mon–Fri 7:00 AM – 5:00 PM</div>
+  </div>
+
+  <!-- Gator -->
+  <div id="gator-wrap">
+    <svg id="gator-svg" viewBox="0 0 200 200" width="185" height="185" style="filter:drop-shadow(0 8px 28px rgba(0,0,0,0.45))">
+      <!-- Body -->
+      <ellipse cx="100" cy="142" rx="54" ry="36" fill="#2a6b2a"/>
+      <ellipse cx="100" cy="150" rx="37" ry="22" fill="#a8c87a"/>
+      <!-- Tail -->
+      <path d="M148 158 Q178 170 188 155 Q180 146 162 152Z" fill="#2a6b2a"/>
+      <!-- Arms -->
+      <path d="M60 154 Q44 170 38 180 Q50 182 58 170 L66 160Z" fill="#2a6b2a"/>
+      <path d="M140 154 Q156 170 162 180 Q150 182 142 170 L134 160Z" fill="#2a6b2a"/>
+      <line x1="38" y1="180" x2="35" y2="187" stroke="#1a4a1a" stroke-width="1.5"/>
+      <line x1="43" y1="181" x2="40" y2="188" stroke="#1a4a1a" stroke-width="1.5"/>
+      <line x1="49" y1="181" x2="47" y2="188" stroke="#1a4a1a" stroke-width="1.5"/>
+      <line x1="162" y1="180" x2="165" y2="187" stroke="#1a4a1a" stroke-width="1.5"/>
+      <line x1="157" y1="181" x2="160" y2="188" stroke="#1a4a1a" stroke-width="1.5"/>
+      <line x1="151" y1="181" x2="154" y2="188" stroke="#1a4a1a" stroke-width="1.5"/>
+      <!-- Neck -->
+      <rect x="83" y="107" width="34" height="26" rx="10" fill="#2a6b2a"/>
+      <!-- Lower jaw (animates) -->
+      <g id="lower-jaw">
+        <ellipse cx="100" cy="96" rx="41" ry="17" fill="#2a6b2a"/>
+        <ellipse cx="100" cy="93" rx="29" ry="9" fill="#3a7a3a"/>
+        <rect x="83" y="85" width="5" height="7" rx="2" fill="#f0ede0"/>
+        <rect x="93" y="85" width="5" height="7" rx="2" fill="#f0ede0"/>
+        <rect x="103" y="85" width="5" height="7" rx="2" fill="#f0ede0"/>
+        <rect x="113" y="85" width="5" height="7" rx="2" fill="#f0ede0"/>
+      </g>
+      <!-- Upper head -->
+      <ellipse cx="100" cy="82" rx="42" ry="20" fill="#2a6b2a"/>
+      <ellipse cx="100" cy="76" rx="30" ry="12" fill="#3a7a3a"/>
+      <ellipse cx="89" cy="70" rx="4" ry="3" fill="#1a4a1a"/>
+      <ellipse cx="111" cy="70" rx="4" ry="3" fill="#1a4a1a"/>
+      <circle cx="88" cy="69" r="1.2" fill="#4a8a4a"/>
+      <circle cx="110" cy="69" r="1.2" fill="#4a8a4a"/>
+      <!-- Upper teeth (shown when mouth open via JS) -->
+      <g id="upper-teeth" style="display:none">
+        <rect x="85" y="88" width="5" height="8" rx="2" fill="#f0ede0"/>
+        <rect x="95" y="88" width="5" height="8" rx="2" fill="#f0ede0"/>
+        <rect x="105" y="88" width="5" height="8" rx="2" fill="#f0ede0"/>
+        <rect x="115" y="88" width="5" height="8" rx="2" fill="#f0ede0"/>
+      </g>
+      <!-- Eyes -->
+      <ellipse cx="78" cy="76" rx="11" ry="10" fill="#f0ede0"/>
+      <ellipse cx="122" cy="76" rx="11" ry="10" fill="#f0ede0"/>
+      <ellipse cx="79" cy="77" rx="6" ry="7" fill="#111100"/>
+      <ellipse cx="123" cy="77" rx="6" ry="7" fill="#111100"/>
+      <ellipse cx="79" cy="77" rx="3" ry="4" fill="#c8a020"/>
+      <ellipse cx="123" cy="77" rx="3" ry="4" fill="#c8a020"/>
+      <ellipse cx="79" cy="77" rx="1" ry="4" fill="#050500"/>
+      <ellipse cx="123" cy="77" rx="1" ry="4" fill="#050500"/>
+      <circle cx="81" cy="74" r="2" fill="white" opacity="0.7"/>
+      <circle cx="125" cy="74" r="2" fill="white" opacity="0.7"/>
+      <path d="M68 68 Q78 64 88 68" stroke="#1a4a1a" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M112 68 Q122 64 132 68" stroke="#1a4a1a" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <!-- Scales -->
+      <ellipse cx="82" cy="132" rx="7" ry="5" fill="#1a4a1a" opacity="0.35"/>
+      <ellipse cx="100" cy="128" rx="7" ry="5" fill="#1a4a1a" opacity="0.35"/>
+      <ellipse cx="118" cy="132" rx="7" ry="5" fill="#1a4a1a" opacity="0.35"/>
+      <ellipse cx="91" cy="143" rx="7" ry="5" fill="#1a4a1a" opacity="0.35"/>
+      <ellipse cx="109" cy="143" rx="7" ry="5" fill="#1a4a1a" opacity="0.35"/>
+      <!-- Hard hat -->
+      <ellipse cx="100" cy="63" rx="46" ry="11" fill="#f5a623"/>
+      <rect x="56" y="53" width="88" height="18" rx="4" fill="#f5a623"/>
+      <rect x="62" y="49" width="76" height="12" rx="6" fill="#e8960f"/>
+      <rect x="62" y="54" width="76" height="4" rx="2" fill="#d4820a"/>
+      <rect x="84" y="50" width="32" height="9" rx="2" fill="#fff" opacity="0.88"/>
+      <text x="100" y="57.5" text-anchor="middle" font-size="5.5" fill="#333" font-weight="bold">RECEPTION</text>
+      <!-- Listening rings -->
+      <circle id="ring1" cx="100" cy="100" r="65" fill="none" stroke="#4ade80" stroke-width="2" opacity="0"/>
+      <circle id="ring2" cx="100" cy="100" r="65" fill="none" stroke="#4ade80" stroke-width="2" opacity="0"/>
+      <!-- Thinking dots -->
+      <circle id="dot1" cx="112" cy="56" r="4" fill="#f5a623" opacity="0"/>
+      <circle id="dot2" cx="125" cy="56" r="4" fill="#f5a623" opacity="0"/>
+      <circle id="dot3" cx="138" cy="56" r="4" fill="#f5a623" opacity="0"/>
+    </svg>
+    <div style="display:flex;align-items:center;gap:6px;margin-top:3px;">
+      <span id="status-dot"></span>
+      <span id="status-label"></span>
+    </div>
+  </div>
+
+  <!-- Card -->
+  <div id="card">
+
+    <!-- Countdown overlay -->
+    <div id="countdown-overlay">
+      <div id="countdown-num">30</div>
+      <div id="countdown-sub">Resetting to greeting screen…</div>
+      <button id="stay-btn">I'm still here 🐊</button>
+    </div>
+
+    <!-- Tabs -->
+    <div id="tabs">
+      <button class="tab-btn active" data-tab="chat">🐊 Albert</button>
+      <button class="tab-btn" data-tab="log" id="log-tab-btn">📋 Log (<span id="log-count-badge">0</span>)</button>
+    </div>
+
+    <!-- Panel -->
+    <div id="panel">
+
+      <!-- CHAT -->
+      <div id="chat-panel">
+        <div id="messages"></div>
+        <div id="ppe-banner">
+          <span class="icon">⛑️</span>
+          <div><div class="title">PPE REQUIRED ON SITE</div><div class="sub">Hard hat and safety vest must be worn beyond this point.</div></div>
+        </div>
+        <div id="contact-form">
+          <label>Your Contact Info</label>
+          <input type="tel"   id="inp-phone" placeholder="Phone number (optional)"/>
+          <input type="email" id="inp-email" placeholder="Email address (optional)"/>
+          <button id="checkin-btn">Complete Check-In ✓</button>
+        </div>
+        <div id="checkedin-banner">✓ Checked in · Team notified</div>
+        <div id="mic-wrap">
+          <button id="mic-btn">🎤</button>
+          <span id="mic-status">Hold mic to speak</span>
+          <button id="new-visitor-btn">+ New Visitor</button>
+        </div>
+      </div>
+
+      <!-- LOG -->
+      <div id="log-panel">
+        <div id="pin-gate">
+          <div id="pin-label">Enter PIN to view log</div>
+          <div id="pin-dots">
+            <div class="pin-dot" id="pd0"></div>
+            <div class="pin-dot" id="pd1"></div>
+            <div class="pin-dot" id="pd2"></div>
+            <div class="pin-dot" id="pd3"></div>
+          </div>
+          <div id="pin-grid"></div>
+          <div id="pin-error"></div>
+        </div>
+        <div id="log-content">
+          <div id="log-dates"></div>
+          <div id="log-count-text"></div>
+          <div id="log-entries"></div>
+          <div id="log-empty" style="display:none">No visitors logged yet.</div>
+          <button id="export-btn">↓ Export Today's Log (CSV)</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div id="footer">Chrome required · Hold mic to speak · Release to send · EN / ES · PIN protected log</div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+//  CONFIG
+// ══════════════════════════════════════════════════════════════
+const LOG_PIN          = "1234";   // ← change before deploying
+const INACTIVITY_MS    = 2 * 60 * 1000;
+const COUNTDOWN_SEC    = 30;
+const DAILY_HOUR       = 17;
+const ANTHROPIC_KEY    = "";       // ← paste your sk-ant-... key here
+
+const TEAM = [
+  { id:"jeff",     name:"Jeff Riley",       role:"GS",      group:"Field",   email:"JeffRiley@Balfourbeattyus.com"  },
+  { id:"tito",     name:"Tito Herrera",     role:"S",       group:"Field",   email:"THerrera@Balfourbeattyus.com"   },
+  { id:"paul",     name:"Paul Case",        role:"S",       group:"Field",   email:"PCase@Balfourbeattyus.com"      },
+  { id:"lance",    name:"Lance Dengerud",   role:"SPM",     group:"Office",  email:"LDengerud@Balfourbeattyus.com"  },
+  { id:"josh",     name:"Josh Green",       role:"PM",      group:"Office",  email:"JoshGreen@Balfourbeattyus.com"  },
+  { id:"graham",   name:"Graham Denault",   role:"PE",      group:"Office",  email:"GDenault@Balfourbeattyus.com"   },
+  { id:"brittany", name:"Brittany Dinkins", role:"PE",      group:"Office",  email:"BDinkins@Balfourbeattyus.com"   },
+  { id:"thelma",   name:"Thelma Morgan",    role:"APM/PE",  group:"Office",  email:"tmorgan@stellar.net"            },
+  { id:"will",     name:"Will Netting",     role:"APM/PE",  group:"Office",  email:"wnetting@stellar.net"           },
+  { id:"aidan",    name:"Aidan Fallon",     role:"Intern",  group:"Office",  email:"AFallon@balfourbeattyus.com"    },
+  { id:"lucinda",  name:"Lucinda Shelton",  role:"Safety",  group:"Safety",  email:"LShelton@Balfourbeattyus.com"   },
+  { id:"jim",      name:"Jim Wallace",      role:"Quality", group:"Quality", email:"jwallace@stellar.net"           },
+];
+const OFFICE_STAFF = TEAM.filter(t=>t.group==="Office");
+
+const SYSTEM_PROMPT = `You are Albert, a fun and charismatic alligator who works as the front desk receptionist at the UF-705 University of Florida Student Housing construction project trailer in Gainesville, Florida — a Balfour Beatty | Stellar JV project. You're bilingual — if a visitor speaks Spanish, respond fully in Spanish.
+
+PERSONALITY: Casual, warm, funny but not over the top. Occasional gator puns. Efficient — get the info without being robotic.
+
+Collect ALL four through conversation:
+1. Visitor's full name
+2. Company or organization
+3. Who they're here to see
+4. Reason for visit
+
+After collecting all four: notify them you'll contact that person, give a brief PPE reminder (hard hat + safety vest), ask them to fill in contact info using the form.
+
+SPECIAL HANDLING:
+- INSPECTOR/REGULATORY (inspection, city, county, OSHA, FDEP, AHJ, permit): also notify Lucinda Shelton (Safety) and Jim Wallace (Quality).
+- UNAUTHORIZED (won't identify): be polite but firm, flag for team verification.
+- DELIVERY: confirm item, note it, direct to staging area.
+
+TEAM:
+${TEAM.map(t=>`- ${t.name} (${t.role}) — ${t.group}`).join("\n")}
+
+Keep responses 2–4 sentences max. No bullet points. Talk naturally — you're being spoken aloud.`;
+
+// ══════════════════════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════════════════════
+let gatorState    = "idle";
+let conversation  = [];
+let currentVisitor= {};
+let visitorLog    = [];
+let checkedIn     = false;
+let notified      = false;
+let showPPE       = false;
+let showForm      = false;
+let currentTab    = "chat";
+let logUnlocked   = false;
+let pinEntry      = "";
+let inactTimer    = null;
+let countTimer    = null;
+let countRemain   = 0;
+let summaryDate   = null;
+let recognition   = null;
+let isRecording   = false;
+
+// ── Load persisted data ──────────────────────────────────────
+try { visitorLog  = JSON.parse(localStorage.getItem("albert_log")||"[]"); } catch{}
+try { summaryDate = localStorage.getItem("albert_summary_date")||null; } catch{}
+
+// ══════════════════════════════════════════════════════════════
+//  CLOCK
+// ══════════════════════════════════════════════════════════════
+function updateClock() {
+  const now  = new Date();
+  document.getElementById("clock-time").textContent =
+    now.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  document.getElementById("clock-date").textContent =
+    now.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"});
+}
+setInterval(updateClock, 1000); updateClock();
+
+// ══════════════════════════════════════════════════════════════
+//  GATOR ANIMATION
+// ══════════════════════════════════════════════════════════════
+let thinkInterval = null, listenInterval = null;
+
+function setGatorState(state) {
+  gatorState = state;
+  const dot   = document.getElementById("status-dot");
+  const label = document.getElementById("status-label");
+  const jaw   = document.getElementById("lower-jaw");
+  const teeth = document.getElementById("upper-teeth");
+  const r1    = document.getElementById("ring1");
+  const r2    = document.getElementById("ring2");
+  const d1    = document.getElementById("dot1");
+  const d2    = document.getElementById("dot2");
+  const d3    = document.getElementById("dot3");
+
+  // Clear animations
+  clearInterval(thinkInterval); clearInterval(listenInterval);
+  r1.style.opacity=r2.style.opacity="0";
+  d1.style.opacity=d2.style.opacity=d3.style.opacity="0";
+  jaw.classList.remove("open"); if(teeth) teeth.style.display="none";
+
+  const colors = {idle:"#6b7280",listening:"#4ade80",thinking:"#f5a623",speaking:"#60a5fa"};
+  const labels = {idle:"Standing by",listening:"Listening…",thinking:"Thinking…",speaking:"Speaking"};
+  dot.style.background   = colors[state]||"#6b7280";
+  dot.style.boxShadow    = `0 0 8px ${colors[state]||"#6b7280"}`;
+  dot.style.width="7px"; dot.style.height="7px"; dot.style.borderRadius="50%"; dot.style.display="inline-block";
+  label.textContent      = `Albert · ${labels[state]||""}`;
+  label.style.color      = colors[state]||"#6b7280";
+
+  if (state==="speaking") {
+    jaw.classList.add("open");
+    if(teeth) teeth.style.display="block";
+    // pulse mouth
+    let open=true;
+    thinkInterval=setInterval(()=>{ open=!open; jaw.classList.toggle("open",open); if(teeth)teeth.style.display=open?"block":"none"; },280);
+  }
+  if (state==="listening") {
+    let frame=0;
+    listenInterval=setInterval(()=>{
+      frame++;
+      const t=(frame%20)/20;
+      r1.setAttribute("r", 65+t*25);
+      r1.style.opacity = t<0.5?t*1:( 1-(t-0.5)*2);
+      const t2=((frame+10)%20)/20;
+      r2.setAttribute("r", 65+t2*25);
+      r2.style.opacity = t2<0.5?t2*0.8:( 0.8-(t2-0.5)*1.6);
+    },60);
+  }
+  if (state==="thinking") {
+    const dots=[d1,d2,d3]; let f=0;
+    thinkInterval=setInterval(()=>{
+      f++;
+      dots.forEach((d,i)=>{ d.style.opacity=Math.abs(Math.sin((f+i*8)*0.2)).toFixed(2); });
+    },50);
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+//  CHAT / MESSAGES
+// ══════════════════════════════════════════════════════════════
+function addMessage(role, content) {
+  const el = document.getElementById("messages");
+  const div= document.createElement("div");
+  div.className=`msg ${role}`;
+  const bub=document.createElement("div");
+  bub.className=`bubble ${role}`;
+  bub.textContent=content;
+  div.appendChild(bub);
+  el.appendChild(div);
+  el.scrollTop=el.scrollHeight;
+}
+
+let interimEl = null;
+function setInterim(text) {
+  if (!text) { if(interimEl){interimEl.remove();interimEl=null;} return; }
+  if (!interimEl) {
+    interimEl=document.createElement("div");
+    interimEl.className="msg visitor";
+    const b=document.createElement("div");
+    b.className="bubble interim";
+    interimEl.appendChild(b);
+    document.getElementById("messages").appendChild(interimEl);
+  }
+  interimEl.querySelector(".bubble").textContent=text;
+  document.getElementById("messages").scrollTop=999999;
+}
+
+// ══════════════════════════════════════════════════════════════
+//  EMAIL (simulated — replace with real API)
+// ══════════════════════════════════════════════════════════════
+async function sendEmail(to, subject, body) {
+  // 🔌 REPLACE WITH REAL EMAIL API (e.g. Resend, SendGrid)
+  // fetch("https://api.resend.com/emails", {
+  //   method:"POST",
+  //   headers:{ Authorization:`Bearer YOUR_KEY`, "Content-Type":"application/json" },
+  //   body: JSON.stringify({ from:"albert@uf705.com", to, subject, text:body })
+  // });
+  console.log(`📧 EMAIL → ${to}\nSubject: ${subject}\n${body}`);
+}
+
+async function notifyMember(member, visitor) {
+  const t = new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+  await sendEmail(member.email,
+    `🐊 Visitor Alert — ${visitor.name||"Someone"} is here to see you`,
+    `Hi ${member.name.split(" ")[0]},\n\nVisitor at the trailer:\n\n  Name:    ${visitor.name||"N/A"}\n  Company: ${visitor.company||"N/A"}\n  Reason:  ${visitor.reason||"N/A"}\n  Phone:   ${visitor.phone||"N/A"}\n  Email:   ${visitor.email||"N/A"}\n  Time:    ${t}\n\n— Albert 🐊`);
+}
+
+async function sendDailySummary() {
+  const today   = new Date().toLocaleDateString();
+  const todayFmt= new Date().toLocaleDateString("en-US",{weekday:"long",year:"numeric",month:"long",day:"numeric"});
+  const rows    = visitorLog.filter(v=>v.date===today);
+  const body    = `UF-705 Daily Visitor Log\n${todayFmt}\n${"─".repeat(40)}\nTotal: ${rows.length}\n\n`+
+    (rows.length?rows.map((v,i)=>`${i+1}. ${v.name} (${v.company||"N/A"}) — See ${v.teamMember||"N/A"} at ${v.time}\n   Reason: ${v.reason||"N/A"} | Phone: ${v.phone||"N/A"} | Email: ${v.email||"N/A"}${v.flagged?" ⚠️ FLAGGED":""}${v.inspectorAlert?" 🔍 INSPECTOR":""}`).join("\n\n"):"No visitors today.");
+  for (const m of OFFICE_STAFF) await sendEmail(m.email,`📋 UF-705 Daily Visitor Summary — ${todayFmt}`,body);
+  localStorage.setItem("albert_summary_date", today);
+  summaryDate=today;
+}
+
+// Daily summary check
+setInterval(()=>{
+  const now=new Date();
+  if(now.getHours()===DAILY_HOUR&&now.getMinutes()===0&&now.toLocaleDateString()!==summaryDate) sendDailySummary();
+},60000);
+
+// ══════════════════════════════════════════════════════════════
+//  EXTRACT VISITOR INFO FROM CONVERSATION
+// ══════════════════════════════════════════════════════════════
+function extractInfo() {
+  const text = conversation.map(m=>m.content).join(" ").toLowerCase();
+  TEAM.forEach(t=>{
+    if(text.includes(t.name.split(" ")[0].toLowerCase())||text.includes(t.name.toLowerCase())) {
+      if(!currentVisitor.teamMember){ currentVisitor.teamMember=t.name; currentVisitor.teamMemberId=t.id; }
+    }
+  });
+  const inspKw=["inspector","inspection","building department","city","county","state","ahj","fdep","osha","regulatory","permit"];
+  if(inspKw.some(k=>text.includes(k))) currentVisitor.inspectorAlert=true;
+  const delKw=["delivery","deliver","drop off","shipment","material"];
+  if(delKw.some(k=>text.includes(k))) currentVisitor.delivery=true;
+  const flagKw=["won't tell","refuse","none of your business","don't want to","not going to say"];
+  if(flagKw.some(k=>text.includes(k))) currentVisitor.flagged=true;
+}
+
+// ══════════════════════════════════════════════════════════════
+//  CLAUDE API
+// ══════════════════════════════════════════════════════════════
+async function callClaude(userMessage) {
+  setGatorState("thinking");
+  document.getElementById("mic-status").textContent="Albert is thinking…";
+  conversation.push({role:"user",content:userMessage});
+
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json",
+        "x-api-key": ANTHROPIC_KEY,
+        "anthropic-version":"2023-06-01",
+        "anthropic-dangerous-direct-browser-access":"true",
+      },
+      body:JSON.stringify({
+        model:"claude-sonnet-4-6",
+        max_tokens:1000,
+        system:SYSTEM_PROMPT,
+        messages:conversation,
+      }),
+    });
+    const data  = await res.json();
+    const reply = data.content?.[0]?.text||"Shoot, my swamp Wi-Fi's actin' up. Say that again?";
+    conversation.push({role:"assistant",content:reply});
+    addMessage("albert",reply);
+    extractInfo();
+
+    const lower=reply.toLowerCase();
+    if(!showPPE&&(lower.includes("hard hat")||lower.includes("safety vest")||lower.includes("ppe"))){
+      showPPE=true; document.getElementById("ppe-banner").classList.add("show");
+    }
+    if(!showForm&&!checkedIn&&(lower.includes("contact")||lower.includes("phone")||lower.includes("email")||lower.includes("form")||lower.includes("type"))){
+      showForm=true; document.getElementById("contact-form").classList.add("show");
+    }
+    if(!notified&&currentVisitor.teamMember){
+      const m=TEAM.find(t=>t.name===currentVisitor.teamMember);
+      if(m){
+        notifyMember(m,currentVisitor);
+        if(currentVisitor.inspectorAlert){
+          const s=TEAM.find(t=>t.role==="Safety");
+          const q=TEAM.find(t=>t.role==="Quality");
+          if(s)notifyMember(s,currentVisitor);
+          if(q)notifyMember(q,currentVisitor);
+        }
+        notified=true;
+      }
+    }
+    speak(reply);
+  } catch(e) {
+    const err="Whoops, somethin' chomped my Wi-Fi! Try again in a sec.";
+    addMessage("albert",err); speak(err);
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+//  SPEECH SYNTHESIS
+// ══════════════════════════════════════════════════════════════
+function speak(text) {
+  window.speechSynthesis.cancel();
+  const utt=new SpeechSynthesisUtterance(text);
+  const voices=window.speechSynthesis.getVoices();
+  const pick=voices.find(v=>v.name.includes("Daniel")||v.name.includes("Google US English")||v.name.includes("Alex"));
+  if(pick)utt.voice=pick;
+  utt.rate=0.91; utt.pitch=0.84; utt.volume=1;
+  utt.onstart=()=>setGatorState("speaking");
+  utt.onend=()=>{ clearInterval(thinkInterval); setGatorState("idle"); document.getElementById("mic-status").textContent="Hold mic to speak"; };
+  window.speechSynthesis.speak(utt);
+}
+
+// ══════════════════════════════════════════════════════════════
+//  SPEECH RECOGNITION
+// ══════════════════════════════════════════════════════════════
+function startListening() {
+  if(gatorState==="thinking"||gatorState==="speaking") return;
+  if(!("webkitSpeechRecognition"in window||"SpeechRecognition"in window)){
+    alert("Please use Google Chrome for voice support."); return;
+  }
+  window.speechSynthesis.cancel();
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  recognition=new SR();
+  recognition.continuous=false; recognition.interimResults=true; recognition.lang="en-US";
+  recognition.onstart=()=>{ isRecording=true; setGatorState("listening"); document.getElementById("mic-btn").classList.add("recording"); document.getElementById("mic-btn").textContent="⏹"; document.getElementById("mic-status").textContent="Release to send"; };
+  let finalText="";
+  recognition.onresult=e=>{ finalText=Array.from(e.results).map(r=>r[0].transcript).join(""); setInterim(finalText); };
+  recognition.onend=()=>{
+    isRecording=false;
+    document.getElementById("mic-btn").classList.remove("recording");
+    document.getElementById("mic-btn").textContent="🎤";
+    setInterim(null);
+    if(finalText.trim()){ addMessage("visitor",finalText.trim()); callClaude(finalText.trim()); finalText=""; }
+    else { setGatorState("idle"); document.getElementById("mic-status").textContent="Hold mic to speak"; }
+  };
+  recognition.onerror=()=>{ isRecording=false; document.getElementById("mic-btn").classList.remove("recording"); document.getElementById("mic-btn").textContent="🎤"; setGatorState("idle"); document.getElementById("mic-status").textContent="Hold mic to speak"; };
+  recognition.start();
+}
+function stopListening() { if(recognition) recognition.stop(); }
+
+// ══════════════════════════════════════════════════════════════
+//  GREET / RESET
+// ══════════════════════════════════════════════════════════════
+function greet() {
+  document.getElementById("messages").innerHTML="";
+  document.getElementById("ppe-banner").classList.remove("show");
+  document.getElementById("contact-form").classList.remove("show");
+  document.getElementById("checkedin-banner").classList.remove("show");
+  document.getElementById("new-visitor-btn").classList.remove("show");
+  conversation=[]; currentVisitor={}; checkedIn=false; notified=false; showPPE=false; showForm=false;
+  const g="Hey hey, welcome to the UF-705 project trailer! 🐊 I'm Albert, your friendly gator at the front desk. What's your name and who are you here to see today?";
+  addMessage("albert",g);
+  setTimeout(()=>speak(g),200);
+}
+
+function doReset() {
+  window.speechSynthesis.cancel();
+  clearInterval(thinkInterval); clearInterval(listenInterval);
+  setGatorState("idle");
+  switchTab("chat");
+  greet();
+}
+
+// ══════════════════════════════════════════════════════════════
+//  INACTIVITY
+// ══════════════════════════════════════════════════════════════
+function resetInactivity() {
+  clearTimeout(inactTimer); clearInterval(countTimer);
+  document.getElementById("countdown-overlay").classList.remove("show");
+  inactTimer=setTimeout(()=>{
+    countRemain=COUNTDOWN_SEC;
+    document.getElementById("countdown-num").textContent=countRemain;
+    document.getElementById("countdown-overlay").classList.add("show");
+    countTimer=setInterval(()=>{
+      countRemain--;
+      document.getElementById("countdown-num").textContent=countRemain;
+      if(countRemain<=0){ clearInterval(countTimer); document.getElementById("countdown-overlay").classList.remove("show"); doReset(); }
+    },1000);
+  }, INACTIVITY_MS - COUNTDOWN_SEC*1000);
+}
+["mousedown","touchstart","keydown"].forEach(e=>window.addEventListener(e,resetInactivity));
+resetInactivity();
+document.getElementById("stay-btn").addEventListener("click",resetInactivity);
+
+// ══════════════════════════════════════════════════════════════
+//  CHECK-IN
+// ══════════════════════════════════════════════════════════════
+document.getElementById("checkin-btn").addEventListener("click",()=>{
+  const phone=document.getElementById("inp-phone").value.trim();
+  const email=document.getElementById("inp-email").value.trim();
+  const entry={...currentVisitor,phone,email,date:new Date().toLocaleDateString(),time:new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})};
+  visitorLog.push(entry);
+  try{ localStorage.setItem("albert_log",JSON.stringify(visitorLog)); }catch{}
+  updateLogBadge();
+  checkedIn=true;
+  document.getElementById("contact-form").classList.remove("show");
+  document.getElementById("checkedin-banner").classList.add("show");
+  document.getElementById("new-visitor-btn").classList.add("show");
+  if(entry.teamMember){ const m=TEAM.find(t=>t.name===entry.teamMember); if(m)notifyMember(m,entry); }
+  const msg=entry.flagged
+    ?"Alright, I've logged your visit and flagged it for the team. Sit tight — someone will be right out. 🐊"
+    :`You're all checked in! I've let ${entry.teamMember||"the team"} know you're here. Grab a seat — they'll be right with ya. Watch out for gators out there! 🐊`;
+  addMessage("albert",msg); speak(msg);
+});
+document.getElementById("new-visitor-btn").addEventListener("click",doReset);
+
+// ══════════════════════════════════════════════════════════════
+//  MIC BUTTON
+// ══════════════════════════════════════════════════════════════
+const micBtn=document.getElementById("mic-btn");
+micBtn.addEventListener("mousedown",startListening);
+micBtn.addEventListener("mouseup",stopListening);
+micBtn.addEventListener("touchstart",e=>{e.preventDefault();startListening();});
+micBtn.addEventListener("touchend",e=>{e.preventDefault();stopListening();});
+
+// ══════════════════════════════════════════════════════════════
+//  TABS
+// ══════════════════════════════════════════════════════════════
+function switchTab(tab) {
+  currentTab=tab;
+  document.querySelectorAll(".tab-btn").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
+  document.getElementById("chat-panel").style.display = tab==="chat"?"block":"none";
+  document.getElementById("log-panel").style.display  = tab==="log"?"block":"none";
+  if(tab!=="log"){ logUnlocked=false; renderLogGate(); }
+  if(tab==="log") renderLogGate();
+}
+document.querySelectorAll(".tab-btn").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
+
+function updateLogBadge() {
+  document.getElementById("log-count-badge").textContent=visitorLog.length;
+}
+
+// ══════════════════════════════════════════════════════════════
+//  PIN GATE
+// ══════════════════════════════════════════════════════════════
+function buildPinGrid() {
+  const grid=document.getElementById("pin-grid");
+  grid.innerHTML="";
+  ["1","2","3","4","5","6","7","8","9","","0","⌫"].forEach(d=>{
+    const btn=document.createElement("button");
+    btn.className="pin-key"+(d===""?" empty":"");
+    btn.textContent=d;
+    if(d) btn.addEventListener("click",()=>handlePin(d));
+    grid.appendChild(btn);
+  });
+}
+
+function handlePin(d) {
+  if(d==="⌫"){ pinEntry=pinEntry.slice(0,-1); updatePinDots(false); return; }
+  if(pinEntry.length>=4) return;
+  pinEntry+=d;
+  updatePinDots(false);
+  if(pinEntry.length===4){
+    if(pinEntry===LOG_PIN){ logUnlocked=true; pinEntry=""; updatePinDots(false); renderLogContent(); }
+    else { updatePinDots(true); setTimeout(()=>{ pinEntry=""; updatePinDots(false); document.getElementById("pin-error").textContent=""; },700); document.getElementById("pin-error").textContent="Incorrect PIN — try again"; }
+  }
+}
+
+function updatePinDots(error) {
+  for(let i=0;i<4;i++){
+    const dot=document.getElementById(`pd${i}`);
+    dot.classList.remove("filled","error");
+    if(i<pinEntry.length) dot.classList.add(error?"error":"filled");
+  }
+}
+
+function renderLogGate() {
+  document.getElementById("pin-gate").style.display    = logUnlocked?"none":"flex";
+  document.getElementById("log-content").style.display = logUnlocked?"block":"none";
+  if(logUnlocked) renderLogContent();
+}
+
+// ══════════════════════════════════════════════════════════════
+//  LOG CONTENT
+// ══════════════════════════════════════════════════════════════
+let viewDate = new Date().toLocaleDateString();
+
+function renderLogContent() {
+  const dates=[...new Set(visitorLog.map(v=>v.date))].sort((a,b)=>new Date(b)-new Date(a));
+  if(!dates.includes(viewDate)&&dates.length) viewDate=dates[0];
+  const datesEl=document.getElementById("log-dates");
+  const todayStr=new Date().toLocaleDateString();
+  datesEl.innerHTML="";
+  dates.forEach(d=>{
+    const btn=document.createElement("button");
+    btn.className="date-btn"+(d===viewDate?" active":"");
+    btn.textContent=d===todayStr?"Today":d;
+    btn.addEventListener("click",()=>{ viewDate=d; renderLogContent(); });
+    datesEl.appendChild(btn);
+  });
+  const shown=visitorLog.filter(v=>v.date===viewDate);
+  document.getElementById("log-count-text").textContent=`${shown.length} visitor${shown.length!==1?"s":""} on ${viewDate===todayStr?"today":viewDate}`;
+  const entries=document.getElementById("log-entries");
+  const empty  =document.getElementById("log-empty");
+  entries.innerHTML="";
+  if(!shown.length){ empty.style.display="block"; return; }
+  empty.style.display="none";
+  [...shown].reverse().forEach(v=>{
+    const div=document.createElement("div");
+    div.className="log-entry";
+    div.innerHTML=`
+      <div style="display:flex;justify-content:space-between">
+        <div class="le-name">${v.name||"Unknown"}</div>
+        <div class="le-time">${v.time||""}</div>
+      </div>
+      <div class="le-sub">${v.company||""} · See <span class="le-accent">${v.teamMember||"N/A"}</span></div>
+      ${v.reason?`<div class="le-reason">📋 ${v.reason}</div>`:""}
+      <div class="le-contact">${v.phone?`📞 ${v.phone}`:""}${v.phone&&v.email?" · ":""}${v.email?`✉️ ${v.email}`:""}</div>
+      <div class="le-flags">
+        ${v.flagged?`<span class="flag red">⚠️ FLAGGED</span>`:""}
+        ${v.inspectorAlert?`<span class="flag yellow">🔍 INSPECTOR</span>`:""}
+        ${v.delivery?`<span class="flag blue">📦 DELIVERY</span>`:""}
+      </div>`;
+    entries.appendChild(div);
+  });
+}
+
+function exportCSV() {
+  const today=new Date().toLocaleDateString();
+  const rows=visitorLog.filter(v=>v.date===today);
+  const hdr ="Name,Company,Here To See,Reason,Phone,Email,Time,Flagged,Inspector,Delivery";
+  const lines=rows.map(v=>[v.name,v.company||"",v.teamMember||"",v.reason||"",v.phone||"",v.email||"",v.time,v.flagged?"Yes":"",v.inspectorAlert?"Yes":"",v.delivery?"Yes":""].map(f=>`"${String(f).replace(/"/g,'""')}"`).join(","));
+  const csv=[hdr,...lines].join("\n");
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+  a.download=`UF705_Visitors_${today.replace(/\//g,"-")}.csv`;
+  a.click();
+}
+document.getElementById("export-btn").addEventListener("click",exportCSV);
+
+// ══════════════════════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════════════════════
+buildPinGrid();
+updateLogBadge();
+switchTab("chat");
+window.speechSynthesis.onvoiceschanged=()=>{};
+setTimeout(()=>greet(), 800);
+</script>
+</body>
+</html>
